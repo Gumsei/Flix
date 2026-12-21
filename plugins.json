@@ -1,0 +1,44 @@
+[
+    {
+        "iconUrl": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Korduene_Logo.png",
+        "fileHash": "sha256-800296fa8268958342fd3e92516082534bda91e51855b725d872959d0e75421f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Gumsei/Flix",
+        "fileSize": 7311,
+        "status": 1,
+        "language": "en",
+        "authors": [
+            "Cloudburst",
+            "Luna712"
+        ],
+        "tvTypes": [
+            "Movie"
+        ],
+        "version": 1,
+        "internalName": "ExampleProvider",
+        "description": "Lorem ipsum",
+        "url": "https://raw.githubusercontent.com/Gumsei/Flix/builds/ExampleProvider.cs3",
+        "name": "ExampleProvider"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.flixgaze.com&sz=%size%",
+        "fileHash": "sha256-a3884ad24cbd413b05151799e29fe2edce77fe27430c159160e9e493eaa9ed44",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Gumsei/Flix",
+        "fileSize": 11946,
+        "status": 1,
+        "language": "en",
+        "authors": [
+            "Abin"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 2,
+        "internalName": "FlixGazeProvider",
+        "description": "FlixGaze movies and TV series",
+        "url": "https://raw.githubusercontent.com/Gumsei/Flix/builds/FlixGazeProvider.cs3",
+        "name": "FlixGazeProvider"
+    }
+]

@@ -1,0 +1,8 @@
+{
+    "name": "FlixGaze Repo",
+    "description": "FlixGaze CloudStream plugin",
+    "manifestVersion": 1,
+    "pluginLists": [
+        "https://raw.githubusercontent.com/YOUR_Abin/Flix/builds/plugins.json"
+    ]
+}
