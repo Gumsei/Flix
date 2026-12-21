@@ -4,7 +4,9 @@ import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.*
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.net.URLDecoder
 import java.net.URLEncoder
+import java.util.Base64
 
 class FlixGazeProvider : MainAPI() {
     override var mainUrl = "https://www.flixgaze.com"
@@ -205,10 +207,17 @@ class FlixGazeProvider : MainAPI() {
         var found = false
         val emitted = HashSet<String>()
 
-        suspend fun emitStream(rawUrl: String, label: String = name, refererUrl: String = data) {
-            val clean = rawUrl.replace("\\/", "/").trim()
+        suspend fun emitStream(rawUrl: String, label: String = name, refererUrl: String = "$mainUrl/") {
+            var clean = rawUrl.replace("\\/", "/").replace("&amp;", "&").trim()
+            if (clean.startsWith("//")) clean = "https:$clean"
             if (clean.isBlank() || !emitted.add(clean)) return
+
             val isM3u8 = clean.contains(".m3u8", ignoreCase = true)
+            val origin = runCatching {
+                val u = java.net.URI(refererUrl)
+                "${u.scheme}://${u.host}"
+            }.getOrDefault(mainUrl)
+
             callback.invoke(
                 newExtractorLink(
                     source = name,
@@ -217,10 +226,43 @@ class FlixGazeProvider : MainAPI() {
                     type = if (isM3u8) ExtractorLinkType.M3U8 else INFER_TYPE
                 ) {
                     this.referer = refererUrl
-                    this.headers = mapOf("User-Agent" to userAgent)
+                    this.headers = mapOf(
+                        "User-Agent" to userAgent,
+                        "Referer" to refererUrl,
+                        "Origin" to origin
+                    )
                 }
             )
             found = true
+        }
+
+        val mediaRegex = Regex(
+            """https?:\\?/\\?/[^"'\\\s<>]+?\.(?:m3u8|mp4)(?:\?[^"'\\\s<>]*)?""",
+            RegexOption.IGNORE_CASE
+        )
+
+        suspend fun scanTextForMedia(text: String, label: String, refererUrl: String) {
+            if (text.isBlank()) return
+            // Direct & escaped URLs
+            mediaRegex.findAll(text).forEach { m ->
+                emitStream(m.value, label, refererUrl)
+            }
+            // URL-encoded URLs
+            val decoded = runCatching { URLDecoder.decode(text, "UTF-8") }.getOrNull()
+            if (!decoded.isNullOrBlank() && decoded != text) {
+                mediaRegex.findAll(decoded).forEach { m ->
+                    emitStream(m.value, label, refererUrl)
+                }
+            }
+            // Base64 / atob(...) blobs
+            Regex("""atob\(\s*["']([A-Za-z0-9+/=]{16,})["']\s*\)""").findAll(text).forEach { m ->
+                val b64 = runCatching { String(Base64.getDecoder().decode(m.groupValues[1])) }.getOrNull()
+                if (!b64.isNullOrBlank()) {
+                    mediaRegex.findAll(b64).forEach { hit ->
+                        emitStream(hit.value, label, refererUrl)
+                    }
+                }
+            }
         }
 
         // 1. Subtitles from <track> tags
@@ -237,15 +279,12 @@ class FlixGazeProvider : MainAPI() {
             val src = fixUrl(el.attr("src"))
             if (src.isNotBlank()) {
                 val label = el.attr("label").ifBlank { el.attr("size").ifBlank { name } }
-                emitStream(src, "$name $label".trim())
+                emitStream(src, "$name $label".trim(), "$mainUrl/")
             }
         }
 
-        // 3. Inline scripts / JSON configs containing .m3u8 or .mp4
-        val mediaRegex = Regex("""https?:\\?/\\?/[^"'\\\s<>]+?\.(?:m3u8|mp4)(?:\?[^"'\\\s<>]*)?""", RegexOption.IGNORE_CASE)
-        mediaRegex.findAll(html).forEach { m ->
-            emitStream(m.value)
-        }
+        // 3. Scan page HTML + inline scripts (direct, URL-encoded, atob/base64)
+        scanTextForMedia(html, "$name HLS", "$mainUrl/")
 
         // 4. Iframes and data-embed / data-url server buttons
         val embedUrls = LinkedHashSet<String>()
@@ -268,7 +307,7 @@ class FlixGazeProvider : MainAPI() {
 
         for (embed in embedUrls) {
             if (embed.contains(".m3u8", ignoreCase = true) || embed.contains(".mp4", ignoreCase = true)) {
-                emitStream(embed)
+                emitStream(embed, "$name HLS", data)
                 continue
             }
             val loaded = loadExtractor(embed, data, subtitleCallback, callback)
@@ -277,9 +316,28 @@ class FlixGazeProvider : MainAPI() {
             } else {
                 runCatching {
                     val innerHtml = app.get(embed, referer = data, headers = defaultHeaders).text
-                    mediaRegex.findAll(innerHtml).forEach { m ->
-                        emitStream(m.value, "$name Embed", embed)
-                    }
+                    scanTextForMedia(innerHtml, "$name Embed", embed)
+                }
+            }
+        }
+
+        // 5. Fallback: scan external player/config scripts if nothing matched yet
+        if (!found) {
+            val scriptUrls = doc.select("script[src]")
+                .map { fixUrl(it.attr("src")) }
+                .filter {
+                    it.contains("flixgaze", ignoreCase = true) ||
+                        it.contains("milkystream", ignoreCase = true) ||
+                        it.contains("player", ignoreCase = true) ||
+                        it.contains("stream", ignoreCase = true)
+                }
+                .distinct()
+                .take(5)
+
+            for (scriptUrl in scriptUrls) {
+                runCatching {
+                    val js = app.get(scriptUrl, referer = data, headers = defaultHeaders).text
+                    scanTextForMedia(js, "$name JS", "$mainUrl/")
                 }
             }
         }
