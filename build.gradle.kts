@@ -37,7 +37,7 @@ subprojects {
     }
 
     android {
-        namespace = "com.flixgaze"
+        namespace = if (project.name == "ExampleProvider") "com.example" else "com.flixgaze"
 
         defaultConfig {
             minSdk = 21
@@ -56,7 +56,8 @@ subprojects {
                 freeCompilerArgs = freeCompilerArgs +
                     "-Xno-call-assertions" +
                     "-Xno-param-assertions" +
-                    "-Xno-receiver-assertions"
+                    "-Xno-receiver-assertions" +
+                    "-Xskip-metadata-version-check"
             }
         }
     }
@@ -65,7 +66,6 @@ subprojects {
         val cloudstream by configurations
         val implementation by configurations
 
-        // Stubs for all Cloudstream classes
         cloudstream("com.lagradost:cloudstream3:pre-release")
 
         implementation(kotlin("stdlib"))
