@@ -23,8 +23,8 @@ class FlixGazeProvider : MainAPI() {
         "User-Agent" to ua
     )
 
-    override val mainPage = mainPageOf(
-        "$mainUrl/movie/page/{page}/" to "Latest",
+    override val mainPage = listOf(
+        MainPageData("Latest", "$mainUrl/movie/page/{page}/")
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
@@ -79,13 +79,14 @@ class FlixGazeProvider : MainAPI() {
         }
     }
 
-    override suspend fun play(
-        url: String,
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
-    ) {
-        val reqHeaders = headers(url)
-        val page = app.get(url, headers = reqHeaders).text
+    ): Boolean {
+        val reqHeaders = headers(data)
+        val page = app.get(data, headers = reqHeaders).text
 
         fun grab(rx: Regex) = rx.find(page)?.groupValues?.get(1)
             ?.replace("\\/", "/")?.replace("\\u0026", "&")?.trim()
@@ -95,15 +96,15 @@ class FlixGazeProvider : MainAPI() {
         val videoId = grab(Regex("""videoId\s*=\s*["']([^"']+)["']"""))
 
         if (pathId == null || domainId == null || videoId == null) {
-            println("FlixGaze: player vars missing on $url")
-            return
+            println("FlixGaze: player vars missing on $data")
+            return false
         }
 
         val base = domainId.trimEnd('/')
         val m3u8 = "$base/$pathId/$videoId.m3u8"
         println("FlixGaze: built $m3u8")
 
-        val link = newExtractorLink<ExtractorLink>(
+        val link = newExtractorLink(
             source = name,
             name = name,
             url = m3u8,
@@ -122,11 +123,7 @@ class FlixGazeProvider : MainAPI() {
                 subtitleCallback.invoke(SubtitleFile("English", vtt))
             }
         }
-    }
 
-    override suspend fun download(
-        url: String,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
-    ) = play(url, subtitleCallback, callback)
+        return true
+    }
 }
