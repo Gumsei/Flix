@@ -1,9 +1,8 @@
 package com.flixgaze
 
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.Qualities
-import com.lagradost.cloudstream3.utils.SubtitleFile
+import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.utils.*
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
 
@@ -104,17 +103,17 @@ class FlixGazeProvider : MainAPI() {
         val m3u8 = "$base/$pathId/$videoId.m3u8"
         println("FlixGaze: built $m3u8")
 
-        callback.invoke(
-            ExtractorLink(
-                source = name,
-                name = name,
-                url = m3u8,
-                referer = "$mainUrl/",
-                quality = Qualities.Unknown.value,
-                headers = reqHeaders,
-                isM3u8 = true
-            )
-        )
+        val link = newExtractorLink<ExtractorLink>(
+            source = name,
+            name = name,
+            url = m3u8,
+            type = ExtractorLinkType.M3U8
+        ) {
+            this.referer = "$mainUrl/"
+            this.headers = reqHeaders
+            this.quality = Qualities.Unknown.value
+        }
+        if (link != null) callback.invoke(link)
 
         runCatching {
             val vtt = "$base/$pathId/$videoId.vtt"
