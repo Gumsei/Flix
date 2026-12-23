@@ -1,24 +1,33 @@
 import com.lagradost.cloudstream3.gradle.CloudstreamExtension
 import com.android.build.gradle.BaseExtension
 
+// 1. Define the repository first
+val jitpack = maven {
+    url = uri("https://jitpack.io")
+}
+
 buildscript {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") {
-            metadataSources {
-                mavenPom()
-                // Ignore the inconsistent metadata for now
-                artifact()
-            }
-        }
+        // Add the repo here
+        jitpack
     }
 
     dependencies {
         classpath("com.android.tools.build:gradle:8.7.3")
-        // Use the standard JitPack version string which resolves correctly
-        classpath("com.github.recloudstream:gradle:master-32895aedb6-1")
+        // Use the short commit hash format which JitPack handles better than the full SNAPSHOT string
+        classpath("com.github.recloudstream:gradle:-2024-05-15-1") 
+        // If the above fails, try the exact commit hash again but with the following resolution strategy
+        
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0")
+    }
+    
+    // 2. Force the resolution strategy for the classpath config specifically
+    configurations.all {
+        resolutionStrategy {
+            force("com.github.recloudstream:gradle:master-32895aedb6-1")
+        }
     }
 }
 
@@ -26,9 +35,7 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") {
-            includeGroup("com.github.recloudstream")
-        }
+        jitpack
     }
 }
 
