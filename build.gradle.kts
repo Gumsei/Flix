@@ -5,12 +5,18 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io")
+        maven("https://jitpack.io") {
+            metadataSources {
+                mavenPom()
+                // Ignore the inconsistent metadata for now
+                artifact()
+            }
+        }
     }
 
     dependencies {
         classpath("com.android.tools.build:gradle:8.7.3")
-        // We use the specific commit here
+        // Use the standard JitPack version string which resolves correctly
         classpath("com.github.recloudstream:gradle:master-32895aedb6-1")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0")
     }
@@ -21,16 +27,7 @@ allprojects {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            content {
-                includeGroup("com.github.recloudstream")
-            }
-        }
-    }
-    
-    // Force the specific version to override the SNAPSHOT metadata mismatch
-    configurations.all {
-        resolutionStrategy {
-            force("com.github.recloudstream:gradle:master-32895aedb6-1")
+            includeGroup("com.github.recloudstream")
         }
     }
 }
