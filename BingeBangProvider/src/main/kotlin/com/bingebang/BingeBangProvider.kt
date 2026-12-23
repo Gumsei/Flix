@@ -44,6 +44,12 @@ class BingeBangProvider : MainAPI() {
         "bingeapi", "2embed", "smashystream", "vidbinge"
     )
 
+    private fun scoreOf(raw: String?): Score? {
+        val value = raw?.let { Regex("""\d+(\.\d+)?""").find(it)?.value?.toDoubleOrNull() }
+            ?: return null
+        return Score.from10(value)
+    }
+
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val sources = listOf(
             "Trending" to "$mainUrl/trending",
@@ -123,10 +129,7 @@ class BingeBangProvider : MainAPI() {
             ?: doc.selectFirst("meta[property=og:description]")?.attr("content")
 
         val year = Regex("""(19|20)\d{2}""").find(title)?.value?.toIntOrNull()
-        val score = doc.selectFirst("[itemprop=ratingValue], [class*=rating]")
-            ?.text()
-            ?.let { Regex("""\d+(\.\d+)?""").find(it)?.value?.toDoubleOrNull() }
-            ?.let { (it * 10).toInt() }
+        val score = scoreOf(doc.selectFirst("[itemprop=ratingValue], [class*=rating]")?.text())
 
         val tags = doc.select("a[href*=/genre/], a[href*=/explore?genre]")
             .map { it.text().trim() }
