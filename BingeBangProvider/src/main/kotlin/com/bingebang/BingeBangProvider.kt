@@ -57,7 +57,7 @@ class BingeBangProvider : MainAPI() {
                 val items = doc.select("a[href]")
                     .mapNotNull { toSearchResponse(it) }
                     .distinctBy { it.url }
-                if (items.isEmpty()) null else MainPageData(label, items)
+                if (items.isEmpty()) null else HomePageList(label, items)
             }.getOrNull()
         }
 
@@ -123,7 +123,7 @@ class BingeBangProvider : MainAPI() {
             ?: doc.selectFirst("meta[property=og:description]")?.attr("content")
 
         val year = Regex("""(19|20)\d{2}""").find(title)?.value?.toIntOrNull()
-        val rating = doc.selectFirst("[itemprop=ratingValue], [class*=rating]")
+        val score = doc.selectFirst("[itemprop=ratingValue], [class*=rating]")
             ?.text()
             ?.let { Regex("""\d+(\.\d+)?""").find(it)?.value?.toDoubleOrNull() }
             ?.let { (it * 10).toInt() }
@@ -140,7 +140,7 @@ class BingeBangProvider : MainAPI() {
                 this.plot = plot
                 this.year = year
                 this.tags = tags
-                this.rating = rating
+                this.score = score
             }
         }
 
@@ -167,7 +167,7 @@ class BingeBangProvider : MainAPI() {
             this.plot = plot
             this.year = year
             this.tags = tags
-            this.rating = rating
+            this.score = score
         }
     }
 
@@ -178,43 +178,47 @@ class BingeBangProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ): Boolean {
         val found = LinkedHashSet<String>()
-        var tmdb: String? = null
-        var imdb: String? = null
-        var season: String? = null
-        var episode: String? = null
+        var tmdbRaw: String? = null
+        var imdbRaw: String? = null
+        var seasonRaw: String? = null
+        var episodeRaw: String? = null
 
         // 1. Watch page: direct m3u8 links and Base64 server blobs
         runCatching {
             val html = app.get(data, headers = headers()).text
             harvest(html, found)
-            tmdb = Regex("""themoviedb\.org/(?:movie|tv)/(\d+)""").find(html)?.groupValues?.get(1)
-            imdb = Regex("""(tt\d{6,9})""").find(html)?.groupValues?.get(1)
-            season = Regex("""(?i)season[\s\-_]*(\d+)""").find(data)?.groupValues?.get(1)
-            episode = Regex("""(?i)(?:episode|ep)[\s\-_]*(\d+)""").find(data)?.groupValues?.get(1)
+            tmdbRaw = Regex("""themoviedb\.org/(?:movie|tv)/(\d+)""").find(html)?.groupValues?.get(1)
+            imdbRaw = Regex("""(tt\d{6,9})""").find(html)?.groupValues?.get(1)
+            seasonRaw = Regex("""(?i)season[\s\-_]*(\d+)""").find(data)?.groupValues?.get(1)
+            episodeRaw = Regex("""(?i)(?:episode|ep)[\s\-_]*(\d+)""").find(data)?.groupValues?.get(1)
         }
 
         // 2. Play page fallback
         if (found.isEmpty() && data.contains("/watch/")) {
             runCatching {
-                val playUrl = data.replace("/watch/", "/play/")
-                val html = app.get(playUrl, headers = headers()).text
+                val html = app.get(data.replace("/watch/", "/play/"), headers = headers()).text
                 harvest(html, found)
-                if (tmdb == null) tmdb = Regex("""themoviedb\.org/(?:movie|tv)/(\d+)""").find(html)?.groupValues?.get(1)
+                if (tmdbRaw == null) {
+                    tmdbRaw = Regex("""themoviedb\.org/(?:movie|tv)/(\d+)""")
+                        .find(html)?.groupValues?.get(1)
+                }
             }
         }
 
         // 3. BingeAPI embed fallback, keyed on TMDB / IMDb id
-        if (found.isEmpty()) {
-            val id = tmdb ?: imdb
-            if (id != null) {
-                val embed = if (season != null && episode != null)
-                    "https://bingeapi.st/embed/tv/$id/$season/$episode"
-                else
-                    "https://bingeapi.st/embed/movie/$id"
-                runCatching {
-                    val html = app.get(embed, headers = headers(mainUrl)).text
-                    harvest(html, found)
-                }
+        val id = tmdbRaw ?: imdbRaw
+        val season = seasonRaw
+        val episode = episodeRaw
+
+        if (found.isEmpty() && id != null) {
+            val embed = if (season != null && episode != null) {
+                "https://bingeapi.st/embed/tv/$id/$season/$episode"
+            } else {
+                "https://bingeapi.st/embed/movie/$id"
+            }
+            runCatching {
+                val html = app.get(embed, headers = headers()).text
+                harvest(html, found)
             }
         }
 
