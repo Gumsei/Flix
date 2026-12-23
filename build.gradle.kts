@@ -10,7 +10,7 @@ buildscript {
 
     dependencies {
         classpath("com.android.tools.build:gradle:8.7.3")
-        // Updated to the specific commit hash to avoid SNAPSHOT resolution issues
+        // We use the specific commit here
         classpath("com.github.recloudstream:gradle:master-32895aedb6-1")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0")
     }
@@ -21,10 +21,16 @@ allprojects {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            // Explicitly tell Gradle where to look for CloudStream artifacts
             content {
                 includeGroup("com.github.recloudstream")
             }
+        }
+    }
+    
+    // Force the specific version to override the SNAPSHOT metadata mismatch
+    configurations.all {
+        resolutionStrategy {
+            force("com.github.recloudstream:gradle:master-32895aedb6-1")
         }
     }
 }
@@ -72,7 +78,6 @@ subprojects {
         val cloudstream by configurations
         val implementation by configurations
 
-        // Also update the subproject dependency to match the fixed version
         cloudstream("com.lagradost:cloudstream3:pre-release")
 
         implementation(kotlin("stdlib"))
